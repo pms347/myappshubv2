@@ -1,0 +1,39 @@
+{
+  "project_info": {
+    "project_number": "164745687990",
+    "project_id": "my-apps-dashboard-a2fbe",
+    "storage_bucket": "my-apps-dashboard-a2fbe.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:164745687990:android:ff17bef4a1c80c6d330717",
+        "android_client_info": {
+          "package_name": "com.pms.myappshub"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "164745687990-98l40gh35kjjf6t5fkiosfu0qpdrsh98.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyB9MY9HC5cwuoRuXpn8AEhtYLTU5yZRoMo"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "164745687990-98l40gh35kjjf6t5fkiosfu0qpdrsh98.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

@@ -1,0 +1,56 @@
+package com.pms.myappshub;
+import android.annotation.SuppressLint;
+import android.app.*;
+import android.content.*;
+import android.os.Build;
+import java.util.Calendar;
+@SuppressLint("NewApi")
+public class Reminder extends BroadcastReceiver {
+  static final String ACT = "com.pms.myappshub.REMIND", SNZ = "com.pms.myappshub.SNOOZE_FIRE";
+  static final int[] TYPE = {0, 2, 1, 3, 2, 2, 1, 1, 2, 3}; // 0 greeting, 1 activity nudge, 2 meal, 3 stay on track
+  static final int[] DH = {6, 8, 10, 11, 13, 16, 17, 19, 20, 22}, DM = {30, 0, 0, 0, 0, 30, 30, 30, 0, 0};
+  static final String[][] T = {
+    {"Good morning \u2600\uFE0F","A fresh day! Start your activity and win the morning.","Rise and shine! Even a 10-minute walk counts.","Today is a new chance. Lace up and start your activity."},
+    {"Breakfast time \uD83C\uDF73","Eat healthy: fruits, eggs, idli or oats. Skip sugary and fried food.","Fuel your day well with protein and fibre, not junk.","Drink water first, then have a healthy breakfast."},
+    {"Start your activity \uD83D\uDC5F","You haven't started yet today. A short walk is enough to begin!","Your habits are waiting. Tap to start an activity.","10 minutes now beats zero. Start walking!"},
+    {"Stay on track \uD83D\uDCAA","Every urge passes in minutes. Drink water, stretch or step outside.","Protect your focus and your goals. You are stronger than the urge.","Keep your mind clean and busy. Start a habit or take a walk."},
+    {"Lunch time \uD83E\uDD57","Choose home-cooked, balanced food. Avoid oily and fast food.","Fill half your plate with vegetables.","Eat slowly and stop when you are 80% full."},
+    {"Evening snack \uD83C\uDF4E","Pick fruit, nuts or sundal instead of chips and sweets.","Choose a healthy snack and drink water.","Skip the junk. Your future self will thank you."},
+    {"Start your activity \uD83D\uDC5F","Still time today! Even a 15-minute walk counts.","Your body will thank you. Tap to start an activity.","Don't skip today. Start now and keep your streak."},
+    {"Last call for today \uD83C\uDF19","One short walk before the day ends. You can do it!","Close the day strong. Start an activity now.","Don't let today pass without moving. Start now."},
+    {"Dinner time \uD83C\uDF72","Keep dinner light and early. Avoid fried and sugary food.","Vegetables and protein tonight, less rice and sweets.","Light dinner means better sleep and more energy tomorrow."},
+    {"Wind down \uD83C\uDF19","Phone away, lights low. Late nights are when urges are strongest, so rest early.","Stay strong tonight. Put the phone down and sleep; tomorrow you will be proud.","One more clean day is a win. Good night!"}};
+
+  @Override public void onReceive(Context c, Intent in) {
+    String a = in.getAction();
+    if (SNZ.equals(a)) { startAlarm(c, in.getStringExtra("title"), in.getStringExtra("body")); return; }
+    if (!ACT.equals(a)) { armAll(c); return; } // boot or app update
+    int i = in.getIntExtra("i", 0);
+    arm(c, i); show(c, i);
+  }
+  static PendingIntent open(Context c) { return PendingIntent.getActivity(c, 0, c.getPackageManager().getLaunchIntentForPackage(c.getPackageName()), PendingIntent.FLAG_IMMUTABLE); }
+  static void armAll(Context c) { for (int i = 0; i < DH.length; i++) arm(c, i); }
+  static void arm(Context c, int i) {
+    SharedPreferences p = c.getSharedPreferences("rem", 0);
+    AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
+    PendingIntent pi = PendingIntent.getBroadcast(c, 500 + i, new Intent(c, Reminder.class).setAction(ACT).putExtra("i", i), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+    if (!p.getBoolean("on" + i, true)) { am.cancel(pi); return; }
+    Calendar t = Calendar.getInstance();
+    t.set(Calendar.HOUR_OF_DAY, p.getInt("h" + i, DH[i])); t.set(Calendar.MINUTE, p.getInt("m" + i, DM[i])); t.set(Calendar.SECOND, 0); t.set(Calendar.MILLISECOND, 0);
+    if (t.getTimeInMillis() <= System.currentTimeMillis() + 1000) t.add(Calendar.DAY_OF_YEAR, 1);
+    am.setAlarmClock(new AlarmManager.AlarmClockInfo(t.getTimeInMillis(), open(c)), pi);
+  }
+  static void show(Context c, int i) {
+    if (TYPE[i] == 1) { // skip the nudge if an activity was started today or the step goal is met
+      SharedPreferences p = c.getSharedPreferences("rem", 0);
+      int g = c.getSharedPreferences("w", 0).getInt("goal", 10000);
+      if (StepStore.day().equals(p.getString("actday", "")) || StepStore.today(c) >= g) return;
+    }
+    String[] t = T[i];
+    startAlarm(c, t[0], t[1 + Calendar.getInstance().get(Calendar.DAY_OF_YEAR) % 3]);
+  }
+  static void startAlarm(Context c, String title, String body) {
+    Intent s = new Intent(c, AlarmService.class).putExtra("title", title).putExtra("body", body);
+    if (Build.VERSION.SDK_INT >= 26) c.startForegroundService(s); else c.startService(s);
+  }
+}

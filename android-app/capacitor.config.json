@@ -1,0 +1,21 @@
+{
+  "appId": "com.pms.myappshub",
+  "appName": "My Apps Hub",
+  "webDir": "www",
+  "server": {
+    "url": "https://my-apps-dashboard-a2fbe.web.app",
+    "allowNavigation": [
+      "my-apps-dashboard-a2fbe.web.app",
+      "*.firebaseapp.com",
+      "accounts.google.com"
+    ]
+  },
+  "plugins": {
+    "FirebaseAuthentication": {
+      "skipNativeAuth": true,
+      "providers": [
+        "google.com"
+      ]
+    }
+  }
+}
