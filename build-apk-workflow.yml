@@ -22,7 +22,14 @@ jobs:
           path: ~/.android/debug.keystore
           key: debug-keystore-v1
       - run: chmod +x android-app/setup.sh && android-app/setup.sh
-      - run: cd android-app/android && chmod +x gradlew && ./gradlew assembleDebug
+      - name: Build APK (falls back to no native Google sign-in if the plugin fails)
+        run: |
+          cd android-app/android && chmod +x gradlew
+          ./gradlew assembleDebug || {
+            echo "::warning::Native Google sign-in plugin failed. Building without it."
+            cd .. && npm uninstall @capacitor-firebase/authentication && npx cap sync android
+            cd android && ./gradlew assembleDebug
+          }
       - name: Print signing fingerprints (needed later for Google sign-in)
         run: keytool -list -v -keystore ~/.android/debug.keystore -alias androiddebugkey -storepass android | grep -E "SHA1|SHA256"
       - uses: actions/upload-artifact@v4

@@ -5,6 +5,13 @@ cd "$(dirname "$0")"
 npm init -y >/dev/null
 npm i @capacitor/core @capacitor/cli @capacitor/android @capacitor-firebase/authentication
 npx cap add android
+# Turn on the Google sign-in libraries of the Firebase Authentication plugin
+python3 - <<'PY2'
+import re
+p='android/variables.gradle'; s=open(p).read()
+n=re.sub(r'ext\s*\{','ext {\n    rgcfaIncludeGoogle = true',s,count=1)
+assert n!=s; open(p,'w').write(n)
+PY2
 A=android/app/src/main; cp google-services.json android/app/
 J=$A/java/com/pms/myappshub
 rm -f $J/MainActivity.java
