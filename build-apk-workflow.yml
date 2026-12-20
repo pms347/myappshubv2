@@ -1,9 +1,7 @@
 name: Build Android APK
 on:
-  workflow_dispatch:
   push:
-    branches: [Dev, main]
-    paths: ['android-app/**']
+  workflow_dispatch:
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -16,11 +14,11 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
-      - name: Keep the same debug signing key between builds
-        uses: actions/cache@v4
-        with:
-          path: ~/.android/debug.keystore
-          key: debug-keystore-v1
+      - name: Use the permanent signing key (same fingerprint on every build)
+        run: |
+          mkdir -p ~/.android ~/.config/.android
+          cp android-app/hub-debug.keystore ~/.android/debug.keystore
+          cp android-app/hub-debug.keystore ~/.config/.android/debug.keystore
       - run: chmod +x android-app/setup.sh && android-app/setup.sh
       - name: Build APK (falls back to no native Google sign-in if the plugin fails)
         run: |
@@ -30,8 +28,11 @@ jobs:
             cd .. && npm uninstall @capacitor-firebase/authentication && npx cap sync android
             cd android && ./gradlew assembleDebug
           }
-      - name: Print signing fingerprints (needed later for Google sign-in)
-        run: keytool -list -v -keystore ~/.android/debug.keystore -alias androiddebugkey -storepass android | grep -E "SHA1|SHA256"
+      - name: Show signing fingerprints
+        continue-on-error: true
+        run: |
+          keytool -list -v -keystore android-app/hub-debug.keystore -alias androiddebugkey -storepass android | grep -E "SHA1|SHA256"
+          "$(ls -d $ANDROID_HOME/build-tools/* | tail -1)/apksigner" verify --print-certs android-app/android/app/build/outputs/apk/debug/app-debug.apk | grep -i "SHA-1\|SHA-256" || true
       - uses: actions/upload-artifact@v4
         with:
           name: my-apps-hub-apk
