@@ -3,7 +3,9 @@ import android.Manifest;
 import android.app.NotificationManager;
 import android.content.*;
 import android.net.Uri;
+import android.app.PendingIntent;
 import android.os.Build;
+import android.os.PowerManager;
 import android.provider.Settings;
 import com.getcapacitor.*;
 import com.getcapacitor.annotation.*;
@@ -35,6 +37,23 @@ public class HabitNativePlugin extends Plugin {
     } catch (Exception ex) {}
     if (getPermissionState("notif") != PermissionState.GRANTED) { requestPermissionForAlias("notif", c, "remDone"); return; }
     finishRem(c);
+  }
+  @PluginMethod public void alarmStatus(PluginCall c) {
+    Context x = getContext(); SharedPreferences p = x.getSharedPreferences("rem", 0); int armed = 0; long next = 0;
+    for (int i = 0; i < Reminder.DH.length; i++) {
+      PendingIntent pi = PendingIntent.getBroadcast(x, 500 + i, new Intent(x, Reminder.class).setAction(Reminder.ACT).putExtra("i", i), PendingIntent.FLAG_NO_CREATE | PendingIntent.FLAG_IMMUTABLE);
+      if (pi != null) { armed++; long t = p.getLong("t" + i, 0); if (t > 0 && (next == 0 || t < next)) next = t; }
+    }
+    NotificationManager nm = x.getSystemService(NotificationManager.class);
+    JSObject o = new JSObject(); o.put("armed", armed); o.put("next", next); o.put("notif", nm.areNotificationsEnabled());
+    o.put("fsi", Build.VERSION.SDK_INT < 34 || nm.canUseFullScreenIntent());
+    o.put("batt", ((PowerManager) x.getSystemService(Context.POWER_SERVICE)).isIgnoringBatteryOptimizations(x.getPackageName()));
+    c.resolve(o);
+  }
+  @PluginMethod public void testAlarm(PluginCall c) {
+    int d = c.getInt("delay", 0);
+    if (d <= 0) Reminder.startAlarm(getContext(), "Test alarm \u23F0", "If you can hear this, alarms work."); else Reminder.test(getContext(), d);
+    c.resolve();
   }
   @PermissionCallback public void remDone(PluginCall c) { finishRem(c); }
   void finishRem(PluginCall c) {

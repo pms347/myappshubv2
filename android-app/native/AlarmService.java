@@ -19,6 +19,7 @@ public class AlarmService extends Service {
     if (STOP.equals(a)) { end(); return START_NOT_STICKY; }
     if (SNOOZE.equals(a)) { snooze(); end(); return START_NOT_STICKY; }
     title = in.getStringExtra("title"); body = in.getStringExtra("body");
+    try {
     NotificationManager nm = getSystemService(NotificationManager.class);
     NotificationChannel ch = new NotificationChannel("alarm", "Alarms", NotificationManager.IMPORTANCE_HIGH);
     ch.setSound(null, null); ch.enableVibration(false); nm.createNotificationChannel(ch);
@@ -29,6 +30,7 @@ public class AlarmService extends Service {
     Notification n = nb.build();
     if (Build.VERSION.SDK_INT >= 29) startForeground(NID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK); else startForeground(NID, n);
     ring(); h.postDelayed(this::quiet, 60000);
+    } catch (Exception e) { Reminder.fallback(this, title, body); stopSelf(); }
     return START_NOT_STICKY;
   }
   void ring() {

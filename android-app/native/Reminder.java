@@ -2,6 +2,9 @@ package com.pms.myappshub;
 import android.annotation.SuppressLint;
 import android.app.*;
 import android.content.*;
+import android.media.AudioAttributes;
+import android.media.RingtoneManager;
+import android.net.Uri;
 import android.os.Build;
 import java.util.Calendar;
 @SuppressLint("NewApi")
@@ -38,6 +41,7 @@ public class Reminder extends BroadcastReceiver {
     Calendar t = Calendar.getInstance();
     t.set(Calendar.HOUR_OF_DAY, p.getInt("h" + i, DH[i])); t.set(Calendar.MINUTE, p.getInt("m" + i, DM[i])); t.set(Calendar.SECOND, 0); t.set(Calendar.MILLISECOND, 0);
     if (t.getTimeInMillis() <= System.currentTimeMillis() + 1000) t.add(Calendar.DAY_OF_YEAR, 1);
+    p.edit().putLong("t" + i, t.getTimeInMillis()).apply();
     am.setAlarmClock(new AlarmManager.AlarmClockInfo(t.getTimeInMillis(), open(c)), pi);
   }
   static void show(Context c, int i) {
@@ -50,7 +54,24 @@ public class Reminder extends BroadcastReceiver {
     startAlarm(c, t[0], t[1 + Calendar.getInstance().get(Calendar.DAY_OF_YEAR) % 3]);
   }
   static void startAlarm(Context c, String title, String body) {
-    Intent s = new Intent(c, AlarmService.class).putExtra("title", title).putExtra("body", body);
-    if (Build.VERSION.SDK_INT >= 26) c.startForegroundService(s); else c.startService(s);
+    try {
+      Intent s = new Intent(c, AlarmService.class).putExtra("title", title).putExtra("body", body);
+      if (Build.VERSION.SDK_INT >= 26) c.startForegroundService(s); else c.startService(s);
+    } catch (Exception e) { fallback(c, title, body); }
+  }
+  // Backup: a loud high-priority notification with the alarm sound if the ringing service cannot start
+  static void fallback(Context c, String title, String body) {
+    NotificationManager nm = c.getSystemService(NotificationManager.class);
+    Uri u = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM);
+    NotificationChannel ch = new NotificationChannel("alarm_fb", "Alarm (backup)", NotificationManager.IMPORTANCE_HIGH);
+    ch.setSound(u, new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).build()); ch.enableVibration(true);
+    nm.createNotificationChannel(ch);
+    nm.notify(300, new Notification.Builder(c, "alarm_fb").setSmallIcon(android.R.drawable.ic_lock_idle_alarm).setContentTitle(title).setContentText(body)
+      .setCategory(Notification.CATEGORY_ALARM).setAutoCancel(true).setContentIntent(open(c)).build());
+  }
+  static void test(Context c, int sec) {
+    Intent in = new Intent(c, Reminder.class).setAction(SNZ).putExtra("title", "Test alarm \u23F0").putExtra("body", "If you can hear this, alarms work.");
+    PendingIntent pi = PendingIntent.getBroadcast(c, 898, in, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+    ((AlarmManager) c.getSystemService(Context.ALARM_SERVICE)).setAlarmClock(new AlarmManager.AlarmClockInfo(System.currentTimeMillis() + sec * 1000L, open(c)), pi);
   }
 }
