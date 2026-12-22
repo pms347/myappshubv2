@@ -5,6 +5,21 @@ import android.content.*;
 import android.net.Uri;
 import android.app.PendingIntent;
 import android.os.Build;
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.os.Environment;
+import android.provider.MediaStore;
+import android.util.Base64;
+import android.widget.Toast;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.print.PrintAttributes;
+import android.print.PrintManager;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.OutputStream;
+import android.provider.AlarmClock;
+import java.util.ArrayList;
 import android.os.PowerManager;
 import android.provider.Settings;
 import com.getcapacitor.*;
@@ -45,7 +60,7 @@ public class HabitNativePlugin extends Plugin {
       if (pi != null) { armed++; long t = p.getLong("t" + i, 0); if (t > 0 && (next == 0 || t < next)) next = t; }
     }
     NotificationManager nm = x.getSystemService(NotificationManager.class);
-    JSObject o = new JSObject(); o.put("armed", armed); o.put("next", next); o.put("notif", nm.areNotificationsEnabled());
+    JSObject o = new JSObject(); o.put("ver", 3); o.put("armed", armed); o.put("next", next); o.put("notif", nm.areNotificationsEnabled());
     o.put("fsi", Build.VERSION.SDK_INT < 34 || nm.canUseFullScreenIntent());
     o.put("batt", ((PowerManager) x.getSystemService(Context.POWER_SERVICE)).isIgnoringBatteryOptimizations(x.getPackageName()));
     c.resolve(o);
@@ -54,6 +69,19 @@ public class HabitNativePlugin extends Plugin {
     int d = c.getInt("delay", 0);
     if (d <= 0) Reminder.startAlarm(getContext(), "Test alarm \u23F0", "If you can hear this, alarms work."); else Reminder.test(getContext(), d);
     c.resolve();
+  }
+  @PluginMethod public void addToClock(PluginCall c) {
+    try {
+      JSArray a = c.getArray("slots"); int n = 0;
+      ArrayList<Integer> days = new ArrayList<>(); for (int d = 1; d <= 7; d++) days.add(d);
+      for (int i = 0; i < a.length() && i < Reminder.DH.length; i++) {
+        org.json.JSONObject o = a.getJSONObject(i); if (!o.getBoolean("on")) continue;
+        Intent in = new Intent(AlarmClock.ACTION_SET_ALARM).putExtra(AlarmClock.EXTRA_HOUR, o.getInt("h")).putExtra(AlarmClock.EXTRA_MINUTES, o.getInt("m"))
+          .putExtra(AlarmClock.EXTRA_MESSAGE, Reminder.T[i][0]).putExtra(AlarmClock.EXTRA_DAYS, days).putExtra(AlarmClock.EXTRA_SKIP_UI, true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        getContext().startActivity(in); n++;
+      }
+      JSObject r = new JSObject(); r.put("added", n); c.resolve(r);
+    } catch (Exception e) { c.reject(String.valueOf(e.getMessage())); }
   }
   @PermissionCallback public void remDone(PluginCall c) { finishRem(c); }
   void finishRem(PluginCall c) {
@@ -69,5 +97,61 @@ public class HabitNativePlugin extends Plugin {
       }
     } catch (Exception ex) {}
     c.resolve();
+  }
+
+  WebView printView;
+  @PluginMethod public void requestNotifPerm(PluginCall c) {
+    if (getPermissionState("notif") != PermissionState.GRANTED) { requestPermissionForAlias("notif", c, "notifPermDone"); return; }
+    JSObject o = new JSObject(); o.put("granted", true); c.resolve(o);
+  }
+  @PermissionCallback public void notifPermDone(PluginCall c) {
+    JSObject o = new JSObject(); o.put("granted", getPermissionState("notif") == PermissionState.GRANTED); c.resolve(o);
+  }
+  @PluginMethod public void syncEventAlarms(PluginCall c) {
+    try { JSArray a = c.getArray("items"); Reminder.evSync(getContext(), a == null ? new org.json.JSONArray() : a); c.resolve(); }
+    catch (Exception e) { c.reject(String.valueOf(e.getMessage())); }
+  }
+  @PluginMethod public void openUrl(PluginCall c) {
+    try { getContext().startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(c.getString("url", ""))).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); c.resolve(); }
+    catch (Exception e) { c.reject(String.valueOf(e.getMessage())); }
+  }
+  @PluginMethod public void printHtml(PluginCall c) {
+    final String html = c.getString("html", ""), title = c.getString("title", "Report");
+    getActivity().runOnUiThread(() -> {
+      printView = new WebView(getActivity());
+      printView.setWebViewClient(new WebViewClient() {
+        @Override public void onPageFinished(WebView v, String u) {
+          PrintManager pm = (PrintManager) getActivity().getSystemService(Context.PRINT_SERVICE);
+          pm.print(title, v.createPrintDocumentAdapter(title), new PrintAttributes.Builder().build());
+        }
+      });
+      printView.loadDataWithBaseURL(null, html, "text/html", "UTF-8", null);
+    });
+    c.resolve();
+  }
+  @PluginMethod public void saveFile(PluginCall c) {
+    try {
+      final String name = c.getString("name", "download"), mime = c.getString("mime", "application/octet-stream");
+      byte[] b = Base64.decode(c.getString("data", ""), Base64.DEFAULT);
+      final Context x = getContext(); Uri uri;
+      if (Build.VERSION.SDK_INT >= 29) {
+        ContentValues v = new ContentValues();
+        v.put(MediaStore.MediaColumns.DISPLAY_NAME, name); v.put(MediaStore.MediaColumns.MIME_TYPE, mime); v.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS);
+        uri = x.getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
+        OutputStream o = x.getContentResolver().openOutputStream(uri); o.write(b); o.close();
+      } else {
+        File d = x.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS); d.mkdirs(); File f = new File(d, name);
+        FileOutputStream o = new FileOutputStream(f); o.write(b); o.close(); uri = Uri.fromFile(f);
+      }
+      getActivity().runOnUiThread(() -> Toast.makeText(x, "Saved to Downloads: " + name, Toast.LENGTH_LONG).show());
+      if (Build.VERSION.SDK_INT >= 29) {
+        Intent vi = new Intent(Intent.ACTION_VIEW).setDataAndType(uri, mime).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+        NotificationManager nm = x.getSystemService(NotificationManager.class);
+        nm.createNotificationChannel(new NotificationChannel("files", "Downloads", NotificationManager.IMPORTANCE_DEFAULT));
+        nm.notify((int) (System.currentTimeMillis() & 0x7fffffff), new Notification.Builder(x, "files").setSmallIcon(android.R.drawable.stat_sys_download_done)
+          .setContentTitle("Saved to Downloads").setContentText(name).setAutoCancel(true).setContentIntent(PendingIntent.getActivity(x, 0, vi, PendingIntent.FLAG_IMMUTABLE)).build());
+      }
+      JSObject r = new JSObject(); r.put("uri", String.valueOf(uri)); c.resolve(r);
+    } catch (Exception e) { c.reject(String.valueOf(e.getMessage())); }
   }
 }

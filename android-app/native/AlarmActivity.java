@@ -21,5 +21,5 @@ public class AlarmActivity extends Activity {
   }
   TextView tv(String s, int sp, boolean bold) { TextView t = new TextView(this); t.setText(s); t.setTextColor(Color.WHITE); t.setTextSize(sp); t.setGravity(Gravity.CENTER); t.setPadding(0, 0, 0, 30); if (bold) t.setTypeface(null, Typeface.BOLD); return t; }
   Button btn(String s, String c, View.OnClickListener k) { Button b = new Button(this); b.setText(s); b.setTextColor(Color.WHITE); b.setBackgroundColor(Color.parseColor(c)); b.setOnClickListener(k); LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2); p.topMargin = 24; b.setLayoutParams(p); return b; }
-  void svc(String a) { startService(new Intent(this, AlarmService.class).setAction(a)); }
+  void svc(String a) { startService(new Intent(this, AlarmService.class).setAction(a).putExtra("title", getIntent().getStringExtra("title")).putExtra("body", getIntent().getStringExtra("body"))); }
 }

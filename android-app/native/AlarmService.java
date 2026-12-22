@@ -17,7 +17,7 @@ public class AlarmService extends Service {
     if (in == null) { stopSelf(); return START_NOT_STICKY; }
     String a = in.getAction();
     if (STOP.equals(a)) { end(); return START_NOT_STICKY; }
-    if (SNOOZE.equals(a)) { snooze(); end(); return START_NOT_STICKY; }
+    if (SNOOZE.equals(a)) { if (in.hasExtra("title")) { title = in.getStringExtra("title"); body = in.getStringExtra("body"); } snooze(); end(); return START_NOT_STICKY; }
     title = in.getStringExtra("title"); body = in.getStringExtra("body");
     try {
     NotificationManager nm = getSystemService(NotificationManager.class);
@@ -52,7 +52,7 @@ public class AlarmService extends Service {
     release(); stopForeground(STOP_FOREGROUND_DETACH); nb.setOngoing(false);
     getSystemService(NotificationManager.class).notify(NID, nb.build()); stopSelf();
   }
-  void end() { release(); stopForeground(STOP_FOREGROUND_REMOVE); getSystemService(NotificationManager.class).cancel(NID); stopSelf(); }
+  void end() { release(); stopForeground(STOP_FOREGROUND_REMOVE); getSystemService(NotificationManager.class).cancel(NID); getSystemService(NotificationManager.class).cancel(300); stopSelf(); }
   void snooze() {
     Intent in = new Intent(this, Reminder.class).setAction(Reminder.SNZ).putExtra("title", title).putExtra("body", body);
     PendingIntent pi = PendingIntent.getBroadcast(this, 899, in, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);

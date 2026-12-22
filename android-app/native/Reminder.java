@@ -9,7 +9,7 @@ import android.os.Build;
 import java.util.Calendar;
 @SuppressLint("NewApi")
 public class Reminder extends BroadcastReceiver {
-  static final String ACT = "com.pms.myappshub.REMIND", SNZ = "com.pms.myappshub.SNOOZE_FIRE";
+  static final String ACT = "com.pms.myappshub.REMIND", SNZ = "com.pms.myappshub.SNOOZE_FIRE", EVT = "com.pms.myappshub.EVT";
   static final int[] TYPE = {0, 2, 1, 3, 2, 2, 1, 1, 2, 3}; // 0 greeting, 1 activity nudge, 2 meal, 3 stay on track
   static final int[] DH = {6, 8, 10, 11, 13, 16, 17, 19, 20, 22}, DM = {30, 0, 0, 0, 0, 30, 30, 30, 0, 0};
   static final String[][] T = {
@@ -27,7 +27,8 @@ public class Reminder extends BroadcastReceiver {
   @Override public void onReceive(Context c, Intent in) {
     String a = in.getAction();
     if (SNZ.equals(a)) { startAlarm(c, in.getStringExtra("title"), in.getStringExtra("body")); return; }
-    if (!ACT.equals(a)) { armAll(c); return; } // boot or app update
+    if (EVT.equals(a)) { evShow(c, in); return; }
+    if (!ACT.equals(a)) { armAll(c); evArmAll(c); return; } // boot or app update
     int i = in.getIntExtra("i", 0);
     arm(c, i); show(c, i);
   }
@@ -64,10 +65,46 @@ public class Reminder extends BroadcastReceiver {
     NotificationManager nm = c.getSystemService(NotificationManager.class);
     Uri u = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM);
     NotificationChannel ch = new NotificationChannel("alarm_fb", "Alarm (backup)", NotificationManager.IMPORTANCE_HIGH);
-    ch.setSound(u, new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).build()); ch.enableVibration(true);
+    ch.setSound(u, new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).build()); ch.enableVibration(true); ch.setVibrationPattern(new long[]{0, 700, 500, 700});
     nm.createNotificationChannel(ch);
-    nm.notify(300, new Notification.Builder(c, "alarm_fb").setSmallIcon(android.R.drawable.ic_lock_idle_alarm).setContentTitle(title).setContentText(body)
-      .setCategory(Notification.CATEGORY_ALARM).setAutoCancel(true).setContentIntent(open(c)).build());
+    PendingIntent full = PendingIntent.getActivity(c, 2, new Intent(c, AlarmActivity.class).putExtra("title", title).putExtra("body", body).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+    Notification n = new Notification.Builder(c, "alarm_fb").setSmallIcon(android.R.drawable.ic_lock_idle_alarm).setContentTitle(title).setContentText(body)
+      .setCategory(Notification.CATEGORY_ALARM).setAutoCancel(true).setFullScreenIntent(full, true).setContentIntent(full).build();
+    n.flags |= Notification.FLAG_INSISTENT;
+    nm.notify(300, n);
+  }
+  // ---- calendar event reminders (set from the hub's Calendar app) ----
+  static PendingIntent evPi(Context c, org.json.JSONObject o) throws org.json.JSONException {
+    Intent in = new Intent(c, Reminder.class).setAction(EVT).putExtra("title", o.getString("title")).putExtra("body", o.optString("body", "")).putExtra("nid", o.getInt("id"));
+    return PendingIntent.getBroadcast(c, o.getInt("id"), in, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+  }
+  static void evCancelAll(Context c) {
+    try {
+      org.json.JSONArray a = new org.json.JSONArray(c.getSharedPreferences("ev", 0).getString("items", "[]"));
+      AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
+      for (int i = 0; i < a.length(); i++) am.cancel(evPi(c, a.getJSONObject(i)));
+    } catch (Exception e) {}
+  }
+  static void evArmAll(Context c) {
+    try {
+      org.json.JSONArray a = new org.json.JSONArray(c.getSharedPreferences("ev", 0).getString("items", "[]"));
+      AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE); long now = System.currentTimeMillis();
+      for (int i = 0; i < a.length(); i++) {
+        org.json.JSONObject o = a.getJSONObject(i); long at = o.getLong("at"); if (at <= now) continue;
+        PendingIntent pi = evPi(c, o);
+        try { am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi); } catch (SecurityException e) { am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi); }
+      }
+    } catch (Exception e) {}
+  }
+  static void evSync(Context c, org.json.JSONArray items) {
+    evCancelAll(c); c.getSharedPreferences("ev", 0).edit().putString("items", items.toString()).apply(); evArmAll(c);
+  }
+  static void evShow(Context c, Intent in) {
+    NotificationManager nm = c.getSystemService(NotificationManager.class);
+    nm.createNotificationChannel(new NotificationChannel("events", "Calendar events", NotificationManager.IMPORTANCE_HIGH));
+    String body = in.getStringExtra("body");
+    nm.notify(in.getIntExtra("nid", 1), new Notification.Builder(c, "events").setSmallIcon(android.R.drawable.ic_popup_reminder).setContentTitle(in.getStringExtra("title")).setContentText(body)
+      .setStyle(new Notification.BigTextStyle().bigText(body)).setAutoCancel(true).setContentIntent(open(c)).build());
   }
   static void test(Context c, int sec) {
     Intent in = new Intent(c, Reminder.class).setAction(SNZ).putExtra("title", "Test alarm \u23F0").putExtra("body", "If you can hear this, alarms work.");
