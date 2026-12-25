@@ -20,7 +20,7 @@ mkdir -p $A/res/xml $A/res/layout $A/res/drawable
 cp native/widget_info.xml $A/res/xml/; cp native/widget.xml $A/res/layout/; cp native/widget_bg.xml $A/res/drawable/; cp -r res/. $A/res/
 python3 - <<'PY'
 p='android/app/src/main/AndroidManifest.xml'; s=open(p).read()
-perms=''.join('<uses-permission android:name="android.permission.%s"/>'%x for x in ['ACTIVITY_RECOGNITION','FOREGROUND_SERVICE','FOREGROUND_SERVICE_HEALTH','FOREGROUND_SERVICE_MEDIA_PLAYBACK','POST_NOTIFICATIONS','RECEIVE_BOOT_COMPLETED','ACCESS_FINE_LOCATION','ACCESS_COARSE_LOCATION','USE_FULL_SCREEN_INTENT','VIBRATE','WAKE_LOCK','USE_EXACT_ALARM'])+'<uses-permission android:name="com.android.alarm.permission.SET_ALARM"/>'
+perms=''.join('<uses-permission android:name="android.permission.%s"/>'%x for x in ['ACTIVITY_RECOGNITION','FOREGROUND_SERVICE','FOREGROUND_SERVICE_HEALTH','FOREGROUND_SERVICE_MEDIA_PLAYBACK','POST_NOTIFICATIONS','RECEIVE_BOOT_COMPLETED','ACCESS_FINE_LOCATION','ACCESS_COARSE_LOCATION','USE_FULL_SCREEN_INTENT','VIBRATE','WAKE_LOCK','USE_EXACT_ALARM','REQUEST_IGNORE_BATTERY_OPTIMIZATIONS'])+'<uses-permission android:name="com.android.alarm.permission.SET_ALARM"/>'
 comp=('<service android:name=".StepService" android:foregroundServiceType="health" android:exported="false"/>'
  '<service android:name=".AlarmService" android:foregroundServiceType="mediaPlayback" android:exported="false"/>'
  '<activity android:name=".AlarmActivity" android:exported="false" android:showWhenLocked="true" android:turnScreenOn="true" android:excludeFromRecents="true" android:launchMode="singleInstance"/>'

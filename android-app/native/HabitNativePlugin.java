@@ -60,13 +60,13 @@ public class HabitNativePlugin extends Plugin {
       if (pi != null) { armed++; long t = p.getLong("t" + i, 0); if (t > 0 && (next == 0 || t < next)) next = t; }
     }
     NotificationManager nm = x.getSystemService(NotificationManager.class);
-    JSObject o = new JSObject(); o.put("ver", 3); o.put("armed", armed); o.put("next", next); o.put("notif", nm.areNotificationsEnabled());
+    JSObject o = new JSObject(); o.put("ver", 4); o.put("log", Reminder.logText(x)); o.put("armed", armed); o.put("next", next); o.put("notif", nm.areNotificationsEnabled());
     o.put("fsi", Build.VERSION.SDK_INT < 34 || nm.canUseFullScreenIntent());
     o.put("batt", ((PowerManager) x.getSystemService(Context.POWER_SERVICE)).isIgnoringBatteryOptimizations(x.getPackageName()));
     c.resolve(o);
   }
   @PluginMethod public void testAlarm(PluginCall c) {
-    int d = c.getInt("delay", 0);
+    int d = c.getInt("delay", 0); Reminder.log(getContext(), "test alarm requested (" + d + "s)");
     if (d <= 0) Reminder.startAlarm(getContext(), "Test alarm \u23F0", "If you can hear this, alarms work."); else Reminder.test(getContext(), d);
     c.resolve();
   }
@@ -85,7 +85,7 @@ public class HabitNativePlugin extends Plugin {
   }
   @PermissionCallback public void remDone(PluginCall c) { finishRem(c); }
   void finishRem(PluginCall c) {
-    Reminder.armAll(getContext());
+    Reminder.armAll(getContext()); Reminder.log(getContext(), "alarms armed from the app");
     try { // Android 14+: full-screen alarm screen needs this one-time allowance
       if (Build.VERSION.SDK_INT >= 34) {
         NotificationManager nm = getContext().getSystemService(NotificationManager.class);

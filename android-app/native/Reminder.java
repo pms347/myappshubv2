@@ -26,6 +26,7 @@ public class Reminder extends BroadcastReceiver {
 
   @Override public void onReceive(Context c, Intent in) {
     String a = in.getAction();
+    log(c, "received " + a);
     if (SNZ.equals(a)) { startAlarm(c, in.getStringExtra("title"), in.getStringExtra("body")); return; }
     if (EVT.equals(a)) { evShow(c, in); return; }
     if (!ACT.equals(a)) { armAll(c); evArmAll(c); return; } // boot or app update
@@ -55,13 +56,15 @@ public class Reminder extends BroadcastReceiver {
     startAlarm(c, t[0], t[1 + Calendar.getInstance().get(Calendar.DAY_OF_YEAR) % 3]);
   }
   static void startAlarm(Context c, String title, String body) {
+    log(c, "start alarm: " + title);
     try {
       Intent s = new Intent(c, AlarmService.class).putExtra("title", title).putExtra("body", body);
       if (Build.VERSION.SDK_INT >= 26) c.startForegroundService(s); else c.startService(s);
-    } catch (Exception e) { fallback(c, title, body); }
+    } catch (Exception e) { log(c, "service start failed: " + e); fallback(c, title, body); }
   }
   // Backup: a loud high-priority notification with the alarm sound if the ringing service cannot start
   static void fallback(Context c, String title, String body) {
+    log(c, "backup alarm notification posted");
     NotificationManager nm = c.getSystemService(NotificationManager.class);
     Uri u = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM);
     NotificationChannel ch = new NotificationChannel("alarm_fb", "Alarm (backup)", NotificationManager.IMPORTANCE_HIGH);
@@ -73,6 +76,16 @@ public class Reminder extends BroadcastReceiver {
     n.flags |= Notification.FLAG_INSISTENT;
     nm.notify(300, n);
   }
+  static void log(Context c, String m) {
+    try {
+      SharedPreferences p = c.getSharedPreferences("dbg", 0);
+      String line = new java.text.SimpleDateFormat("dd HH:mm:ss", java.util.Locale.US).format(new java.util.Date()) + " " + m;
+      String[] a = (line + "\n" + p.getString("l", "")).split("\n"); StringBuilder sb = new StringBuilder();
+      for (int i = 0; i < a.length && i < 8; i++) { if (i > 0) sb.append("\n"); sb.append(a[i]); }
+      p.edit().putString("l", sb.toString()).apply();
+    } catch (Exception e) {}
+  }
+  static String logText(Context c) { return c.getSharedPreferences("dbg", 0).getString("l", ""); }
   // ---- calendar event reminders (set from the hub's Calendar app) ----
   static PendingIntent evPi(Context c, org.json.JSONObject o) throws org.json.JSONException {
     Intent in = new Intent(c, Reminder.class).setAction(EVT).putExtra("title", o.getString("title")).putExtra("body", o.optString("body", "")).putExtra("nid", o.getInt("id"));

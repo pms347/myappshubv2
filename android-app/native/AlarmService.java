@@ -4,6 +4,7 @@ import android.app.*;
 import android.content.*;
 import android.content.pm.ServiceInfo;
 import android.media.*;
+import android.net.Uri;
 import android.os.*;
 @SuppressLint("NewApi")
 public class AlarmService extends Service {
@@ -30,23 +31,37 @@ public class AlarmService extends Service {
     Notification n = nb.build();
     if (Build.VERSION.SDK_INT >= 29) startForeground(NID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK); else startForeground(NID, n);
     ring(); h.postDelayed(this::quiet, 60000);
-    } catch (Exception e) { Reminder.fallback(this, title, body); stopSelf(); }
+    } catch (Exception e) { Reminder.log(this, "service error: " + e); Reminder.fallback(this, title, body); stopSelf(); }
     return START_NOT_STICKY;
   }
   void ring() {
     try {
-      mp = new MediaPlayer();
-      mp.setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build());
-      mp.setDataSource(this, RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM));
-      mp.setLooping(true); mp.prepare(); mp.start();
+      AudioManager am = (AudioManager) getSystemService(AUDIO_SERVICE); int mx = am.getStreamMaxVolume(AudioManager.STREAM_ALARM);
+      if (am.getStreamVolume(AudioManager.STREAM_ALARM) < mx / 3) am.setStreamVolume(AudioManager.STREAM_ALARM, mx * 2 / 3, 0);
     } catch (Exception e) {}
+    Uri[] tries = {RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM), RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE), RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)};
+    boolean ok = false;
+    for (Uri u : tries) {
+      if (u == null) continue;
+      try {
+        MediaPlayer m = new MediaPlayer();
+        m.setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build());
+        m.setDataSource(this, u); m.setLooping(true); m.prepare(); m.start(); mp = m; ok = true; break;
+      } catch (Exception e) { Reminder.log(this, "sound failed: " + e); }
+    }
+    if (!ok) { beep(); Reminder.log(this, "using beep tone"); } else Reminder.log(this, "ringing with sound");
     vib = (Vibrator) getSystemService(VIBRATOR_SERVICE);
     if (vib != null) vib.vibrate(VibrationEffect.createWaveform(new long[]{0, 700, 500}, 0));
+  }
+  ToneGenerator tg;
+  void beep() {
+    try { tg = new ToneGenerator(AudioManager.STREAM_ALARM, 100); } catch (Exception e) { return; }
+    h.post(new Runnable() { public void run() { if (tg == null) return; tg.startTone(ToneGenerator.TONE_CDMA_ALERT_CALL_GUARD, 900); h.postDelayed(this, 1400); } });
   }
   void release() {
     h.removeCallbacksAndMessages(null);
     try { if (mp != null) { mp.stop(); mp.release(); } } catch (Exception e) {}
-    mp = null; if (vib != null) vib.cancel();
+    mp = null; if (vib != null) vib.cancel(); if (tg != null) { tg.release(); tg = null; }
   }
   void quiet() { // stop ringing after 60 s but keep the notification visible
     release(); stopForeground(STOP_FOREGROUND_DETACH); nb.setOngoing(false);

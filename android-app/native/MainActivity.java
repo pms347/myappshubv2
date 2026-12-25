@@ -1,13 +1,29 @@
 package com.pms.myappshub;
+import android.Manifest;
+import android.app.AlertDialog;
+import android.app.NotificationManager;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
 import android.graphics.Color;
+import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
+import android.os.PowerManager;
+import android.provider.Settings;
 import android.view.View;
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
+import androidx.core.content.ContextCompat;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 import com.getcapacitor.BridgeActivity;
+import java.util.ArrayList;
 public class MainActivity extends BridgeActivity {
+  ActivityResultLauncher<String[]> permLauncher;
+  boolean dialogShowing = false;
   @Override public void onCreate(Bundle s) {
     registerPlugin(HabitNativePlugin.class);
     super.onCreate(s);
@@ -20,5 +36,42 @@ public class MainActivity extends BridgeActivity {
     });
     WindowCompat.getInsetsController(getWindow(), root).setAppearanceLightStatusBars(false);
     ViewCompat.requestApplyInsets(root);
+    permLauncher = registerForActivityResult(new ActivityResultContracts.RequestMultiplePermissions(), r -> { startServices(); setup(); });
+  }
+  @Override public void onResume() { super.onResume(); startServices(); setup(); }
+  boolean granted(String p) { return ContextCompat.checkSelfPermission(this, p) == PackageManager.PERMISSION_GRANTED; }
+  // Step counting and alarms are started by the app itself, so they never depend on the web page
+  void startServices() {
+    try { if (granted(Manifest.permission.ACTIVITY_RECOGNITION)) StepService.begin(this); } catch (Exception e) {}
+    try { Reminder.armAll(this); Reminder.evArmAll(this); } catch (Exception e) {}
+  }
+  // First launch: ask for every permission once, then the two special settings
+  void setup() {
+    if (dialogShowing) return;
+    SharedPreferences p = getSharedPreferences("app", 0);
+    if (!p.getBoolean("p_runtime", false)) {
+      p.edit().putBoolean("p_runtime", true).apply();
+      ArrayList<String> l = new ArrayList<>();
+      String[] want = {Manifest.permission.ACTIVITY_RECOGNITION, Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION};
+      for (String w : want) if (!granted(w)) l.add(w);
+      if (Build.VERSION.SDK_INT >= 33 && !granted(Manifest.permission.POST_NOTIFICATIONS)) l.add(Manifest.permission.POST_NOTIFICATIONS);
+      if (!l.isEmpty()) { permLauncher.launch(l.toArray(new String[0])); return; }
+    }
+    PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
+    if (!p.getBoolean("p_batt", false) && !pm.isIgnoringBatteryOptimizations(getPackageName())) {
+      ask("Keep alarms and steps running", "Allow My Apps Hub to run in the background so alarms ring on time and your steps keep counting.", "p_batt",
+        () -> startActivity(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + getPackageName()))));
+      return;
+    }
+    if (Build.VERSION.SDK_INT >= 34 && !p.getBoolean("p_fsi", false) && !getSystemService(NotificationManager.class).canUseFullScreenIntent()) {
+      ask("Show alarms on the lock screen", "Turn on full-screen notifications for My Apps Hub so alarms can wake your screen.", "p_fsi",
+        () -> startActivity(new Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, Uri.parse("package:" + getPackageName()))));
+    }
+  }
+  void ask(String title, String msg, String key, Runnable go) {
+    dialogShowing = true;
+    new AlertDialog.Builder(this).setTitle(title).setMessage(msg).setCancelable(false)
+      .setPositiveButton("Allow", (d, w) -> { getSharedPreferences("app", 0).edit().putBoolean(key, true).apply(); dialogShowing = false; go.run(); })
+      .setNegativeButton("Not now", (d, w) -> { getSharedPreferences("app", 0).edit().putBoolean(key, true).apply(); dialogShowing = false; setup(); }).show();
   }
 }
