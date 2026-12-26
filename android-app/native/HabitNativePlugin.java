@@ -39,7 +39,7 @@ public class HabitNativePlugin extends Plugin {
   @PluginMethod public void updateWidget(PluginCall c) {
     getContext().getSharedPreferences("w", 0).edit().putInt("steps", c.getInt("steps", 0)).putInt("goal", c.getInt("goal", 10000))
       .putString("text", c.getString("text", "")).putString("wday", StepStore.day()).apply();
-    WidgetProvider.refresh(getContext()); c.resolve();
+    Widgets.refreshAll(getContext()); c.resolve();
   }
   @PluginMethod public void markActivity(PluginCall c) {
     getContext().getSharedPreferences("rem", 0).edit().putString("actday", StepStore.day()).apply(); c.resolve();
@@ -100,6 +100,10 @@ public class HabitNativePlugin extends Plugin {
   }
 
   WebView printView;
+  @PluginMethod public void setWidgetData(PluginCall c) {
+    getContext().getSharedPreferences("w", 0).edit().putString("wd", c.getString("json", "{}")).apply();
+    Widgets.refreshAll(getContext()); c.resolve();
+  }
   @PluginMethod public void requestNotifPerm(PluginCall c) {
     if (getPermissionState("notif") != PermissionState.GRANTED) { requestPermissionForAlias("notif", c, "notifPermDone"); return; }
     JSObject o = new JSObject(); o.put("granted", true); c.resolve(o);

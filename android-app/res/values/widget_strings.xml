@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="w_steps_desc">Steps today with a dotted progress ring</string>
+  <string name="w_stepswide_desc">Steps, distance, calories and the last 7 days</string>
+  <string name="w_alarm_desc">Your next alarm and countdown</string>
+  <string name="w_mood_desc">Latest mood and the last 7 days</string>
+  <string name="w_tasks_desc">Next task and habits done today</string>
+  <string name="w_finance_desc">This month spending, balance and savings goal</string>
+  <string name="w_hub_desc">Steps, alarm, mood, habits, tasks and money in one widget</string>
+</resources>

@@ -12,6 +12,7 @@ public class Reminder extends BroadcastReceiver {
   static final String ACT = "com.pms.myappshub.REMIND", SNZ = "com.pms.myappshub.SNOOZE_FIRE", EVT = "com.pms.myappshub.EVT";
   static final int[] TYPE = {0, 2, 1, 3, 2, 2, 1, 1, 2, 3}; // 0 greeting, 1 activity nudge, 2 meal, 3 stay on track
   static final int[] DH = {6, 8, 10, 11, 13, 16, 17, 19, 20, 22}, DM = {30, 0, 0, 0, 0, 30, 30, 30, 0, 0};
+  static final String[] NAMES = {"Good morning", "Breakfast", "Start activity", "Stay on track", "Lunch", "Evening snack", "Start activity", "Last call", "Dinner", "Wind down"};
   static final String[][] T = {
     {"Good morning \u2600\uFE0F","A fresh day! Start your activity and win the morning.","Rise and shine! Even a 10-minute walk counts.","Today is a new chance. Lace up and start your activity."},
     {"Breakfast time \uD83C\uDF73","Eat healthy: fruits, eggs, idli or oats. Skip sugary and fried food.","Fuel your day well with protein and fibre, not junk.","Drink water first, then have a healthy breakfast."},

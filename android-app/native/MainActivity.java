@@ -36,7 +36,22 @@ public class MainActivity extends BridgeActivity {
     });
     WindowCompat.getInsetsController(getWindow(), root).setAppearanceLightStatusBars(false);
     ViewCompat.requestApplyInsets(root);
+    handleOpen(getIntent());
     permLauncher = registerForActivityResult(new ActivityResultContracts.RequestMultiplePermissions(), r -> { startServices(); setup(); });
+  }
+  @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); setIntent(i); handleOpen(i); }
+  void handleOpen(Intent i) {
+    String id = i == null ? null : i.getStringExtra("open");
+    if (id == null || id.isEmpty()) return;
+    i.removeExtra("open"); tryOpen(id, 0);
+  }
+  // the hub page may still be loading, so keep trying for about 10 seconds
+  void tryOpen(final String id, final int n) {
+    new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> {
+      try {
+        getBridge().getWebView().evaluateJavascript("(window.__openApp&&window.__openApp('" + id + "'))?1:0", v -> { if (!"1".equals(v) && n < 14) tryOpen(id, n + 1); });
+      } catch (Exception e) { if (n < 14) tryOpen(id, n + 1); }
+    }, n == 0 ? 500 : 800);
   }
   @Override public void onResume() { super.onResume(); startServices(); setup(); }
   boolean granted(String p) { return ContextCompat.checkSelfPermission(this, p) == PackageManager.PERMISSION_GRANTED; }
