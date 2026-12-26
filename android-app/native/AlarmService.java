@@ -8,9 +8,9 @@ import android.net.Uri;
 import android.os.*;
 @SuppressLint("NewApi")
 public class AlarmService extends Service {
-  static final String STOP = "com.pms.myappshub.STOP", SNOOZE = "com.pms.myappshub.SNOOZE";
+  static final String STOP = "com.pms.myappshub.STOP", SNOOZE = "com.pms.myappshub.SNOOZE", OFFNIGHT = "com.pms.myappshub.OFFNIGHT";
   static final int NID = 200;
-  MediaPlayer mp; Vibrator vib; Notification.Builder nb; String title = "", body = "";
+  MediaPlayer mp; Vibrator vib; Notification.Builder nb; String title = "", body = "", kind = "";
   Handler h = new Handler(Looper.getMainLooper());
   public IBinder onBind(Intent i) { return null; }
   PendingIntent act(String a) { return PendingIntent.getService(this, a.hashCode(), new Intent(this, AlarmService.class).setAction(a), PendingIntent.FLAG_IMMUTABLE); }
@@ -18,16 +18,17 @@ public class AlarmService extends Service {
     if (in == null) { stopSelf(); return START_NOT_STICKY; }
     String a = in.getAction();
     if (STOP.equals(a)) { end(); return START_NOT_STICKY; }
+    if (OFFNIGHT.equals(a)) { SleepGuard.offTonight(this); end(); return START_NOT_STICKY; }
     if (SNOOZE.equals(a)) { if (in.hasExtra("title")) { title = in.getStringExtra("title"); body = in.getStringExtra("body"); } snooze(); end(); return START_NOT_STICKY; }
-    title = in.getStringExtra("title"); body = in.getStringExtra("body");
+    title = in.getStringExtra("title"); body = in.getStringExtra("body"); kind = in.getStringExtra("kind"); if (kind == null) kind = "";
     try {
     NotificationManager nm = getSystemService(NotificationManager.class);
     NotificationChannel ch = new NotificationChannel("alarm", "Alarms", NotificationManager.IMPORTANCE_HIGH);
     ch.setSound(null, null); ch.enableVibration(false); nm.createNotificationChannel(ch);
-    PendingIntent full = PendingIntent.getActivity(this, 1, new Intent(this, AlarmActivity.class).putExtra("title", title).putExtra("body", body).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+    PendingIntent full = PendingIntent.getActivity(this, 1, new Intent(this, AlarmActivity.class).putExtra("title", title).putExtra("body", body).putExtra("kind", kind).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
     nb = new Notification.Builder(this, "alarm").setSmallIcon(android.R.drawable.ic_lock_idle_alarm).setContentTitle(title).setContentText(body)
       .setCategory(Notification.CATEGORY_ALARM).setOngoing(true).setFullScreenIntent(full, true).setContentIntent(full)
-      .addAction(0, "Snooze", act(SNOOZE)).addAction(0, "Dismiss", act(STOP));
+      .addAction(0, kind.equals("sleep") ? "Off tonight" : "Snooze", act(kind.equals("sleep") ? OFFNIGHT : SNOOZE)).addAction(0, "Dismiss", act(STOP));
     Notification n = nb.build();
     if (Build.VERSION.SDK_INT >= 29) startForeground(NID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK); else startForeground(NID, n);
     ring(); h.postDelayed(this::quiet, 60000);

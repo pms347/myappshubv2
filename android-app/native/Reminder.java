@@ -9,7 +9,7 @@ import android.os.Build;
 import java.util.Calendar;
 @SuppressLint("NewApi")
 public class Reminder extends BroadcastReceiver {
-  static final String ACT = "com.pms.myappshub.REMIND", SNZ = "com.pms.myappshub.SNOOZE_FIRE", EVT = "com.pms.myappshub.EVT";
+  static final String ACT = "com.pms.myappshub.REMIND", SNZ = "com.pms.myappshub.SNOOZE_FIRE", EVT = "com.pms.myappshub.EVT", SG = "com.pms.myappshub.SLEEPCHK";
   static final int[] TYPE = {0, 2, 1, 3, 2, 2, 1, 1, 2, 3}; // 0 greeting, 1 activity nudge, 2 meal, 3 stay on track
   static final int[] DH = {6, 8, 10, 11, 13, 16, 17, 19, 20, 22}, DM = {30, 0, 0, 0, 0, 30, 30, 30, 0, 0};
   static final String[] NAMES = {"Good morning", "Breakfast", "Start activity", "Stay on track", "Lunch", "Evening snack", "Start activity", "Last call", "Dinner", "Wind down"};
@@ -29,8 +29,9 @@ public class Reminder extends BroadcastReceiver {
     String a = in.getAction();
     log(c, "received " + a);
     if (SNZ.equals(a)) { startAlarm(c, in.getStringExtra("title"), in.getStringExtra("body")); return; }
+    if (SG.equals(a)) { SleepGuard.check(c); return; }
     if (EVT.equals(a)) { evShow(c, in); return; }
-    if (!ACT.equals(a)) { armAll(c); evArmAll(c); return; } // boot or app update
+    if (!ACT.equals(a)) { armAll(c); evArmAll(c); SleepGuard.arm(c); return; } // boot or app update
     int i = in.getIntExtra("i", 0);
     arm(c, i); show(c, i);
   }
@@ -56,10 +57,11 @@ public class Reminder extends BroadcastReceiver {
     String[] t = T[i];
     startAlarm(c, t[0], t[1 + Calendar.getInstance().get(Calendar.DAY_OF_YEAR) % 3]);
   }
-  static void startAlarm(Context c, String title, String body) {
+  static void startAlarm(Context c, String title, String body) { startAlarm(c, title, body, ""); }
+  static void startAlarm(Context c, String title, String body, String kind) {
     log(c, "start alarm: " + title);
     try {
-      Intent s = new Intent(c, AlarmService.class).putExtra("title", title).putExtra("body", body);
+      Intent s = new Intent(c, AlarmService.class).putExtra("title", title).putExtra("body", body).putExtra("kind", kind);
       if (Build.VERSION.SDK_INT >= 26) c.startForegroundService(s); else c.startService(s);
     } catch (Exception e) { log(c, "service start failed: " + e); fallback(c, title, body); }
   }

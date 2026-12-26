@@ -58,7 +58,7 @@ public class MainActivity extends BridgeActivity {
   // Step counting and alarms are started by the app itself, so they never depend on the web page
   void startServices() {
     try { if (granted(Manifest.permission.ACTIVITY_RECOGNITION)) StepService.begin(this); } catch (Exception e) {}
-    try { Reminder.armAll(this); Reminder.evArmAll(this); } catch (Exception e) {}
+    try { Reminder.armAll(this); Reminder.evArmAll(this); SleepGuard.ensure(this); } catch (Exception e) {}
   }
   // First launch: ask for every permission once, then the two special settings
   void setup() {

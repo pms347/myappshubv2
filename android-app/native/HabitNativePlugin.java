@@ -60,7 +60,7 @@ public class HabitNativePlugin extends Plugin {
       if (pi != null) { armed++; long t = p.getLong("t" + i, 0); if (t > 0 && (next == 0 || t < next)) next = t; }
     }
     NotificationManager nm = x.getSystemService(NotificationManager.class);
-    JSObject o = new JSObject(); o.put("ver", 4); o.put("log", Reminder.logText(x)); o.put("armed", armed); o.put("next", next); o.put("notif", nm.areNotificationsEnabled());
+    JSObject o = new JSObject(); o.put("ver", 5); o.put("sg", SleepGuard.status(x)); o.put("log", Reminder.logText(x)); o.put("armed", armed); o.put("next", next); o.put("notif", nm.areNotificationsEnabled());
     o.put("fsi", Build.VERSION.SDK_INT < 34 || nm.canUseFullScreenIntent());
     o.put("batt", ((PowerManager) x.getSystemService(Context.POWER_SERVICE)).isIgnoringBatteryOptimizations(x.getPackageName()));
     c.resolve(o);
@@ -100,6 +100,15 @@ public class HabitNativePlugin extends Plugin {
   }
 
   WebView printView;
+  @PluginMethod public void setSleepGuard(PluginCall c) {
+    SharedPreferences p = getContext().getSharedPreferences("sg", 0);
+    boolean same = p.getBoolean("on", true) == c.getBoolean("on", true) && p.getInt("sh", 22) == c.getInt("sh", 22) && p.getInt("sm", 30) == c.getInt("sm", 30)
+      && p.getInt("eh", 6) == c.getInt("eh", 6) && p.getInt("em", 30) == c.getInt("em", 30) && p.getInt("every", 15) == c.getInt("every", 15);
+    p.edit().putBoolean("on", c.getBoolean("on", true)).putInt("sh", c.getInt("sh", 22)).putInt("sm", c.getInt("sm", 30)).putInt("eh", c.getInt("eh", 6)).putInt("em", c.getInt("em", 30)).putInt("every", c.getInt("every", 15)).apply();
+    if (same) SleepGuard.ensure(getContext()); else SleepGuard.arm(getContext());
+    c.resolve();
+  }
+  @PluginMethod public void testSleep(PluginCall c) { Reminder.log(getContext(), "test sleep alarm"); SleepGuard.ring(getContext()); c.resolve(); }
   @PluginMethod public void setWidgetData(PluginCall c) {
     getContext().getSharedPreferences("w", 0).edit().putString("wd", c.getString("json", "{}")).apply();
     Widgets.refreshAll(getContext()); c.resolve();

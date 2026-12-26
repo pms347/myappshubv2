@@ -20,7 +20,7 @@ public class StepService extends Service implements SensorEventListener {
     Sensor sc = sm.getDefaultSensor(Sensor.TYPE_STEP_COUNTER);
     if (sc != null) sm.registerListener(this, sc, SensorManager.SENSOR_DELAY_NORMAL);
     if (scr == null) {
-      scr = new BroadcastReceiver() { public void onReceive(Context c, Intent i) { Widgets.refreshAll(c); } };
+      scr = new BroadcastReceiver() { public void onReceive(Context c, Intent i) { Widgets.refreshAll(c); SleepGuard.screenOn(c); } };
       IntentFilter flt = new IntentFilter(Intent.ACTION_SCREEN_ON); flt.addAction(Intent.ACTION_USER_PRESENT);
       if (Build.VERSION.SDK_INT >= 33) registerReceiver(scr, flt, Context.RECEIVER_NOT_EXPORTED); else registerReceiver(scr, flt);
     }
