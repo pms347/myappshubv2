@@ -25,8 +25,8 @@ import org.json.JSONObject;
 public class Widgets {
   static final int BLACK = 0xFF000000, WHITE = 0xFFFFFFFF, DIM = 0xFF8C8C8C, RED = 0xFFD71921, TILE = 0xFF121212, OFF = 0xFF2E2E2E, GREEN = 0xFF3DDC84;
   static final int[] MOODC = {0xFFEF4444, 0xFFF59E0B, 0xFF94A3B8, 0xFF22C55E, 0xFF06B6D4};
-  static final String[] TYPES = {"steps", "stepswide", "alarm", "mood", "tasks", "finance", "hub"};
-  static final Class<?>[] CLASSES = {StepsWidget.class, StepsWideWidget.class, AlarmWidget.class, MoodWidget.class, TasksWidget.class, FinanceWidget.class, HubWidget.class};
+  static final String[] TYPES = {"steps", "stepswide", "alarm", "mood", "tasks", "finance", "hub", "mind"};
+  static final Class<?>[] CLASSES = {StepsWidget.class, StepsWideWidget.class, AlarmWidget.class, MoodWidget.class, TasksWidget.class, FinanceWidget.class, HubWidget.class, MindWidget.class};
   static final Paint.Align LEFT = Paint.Align.LEFT, CENTER = Paint.Align.CENTER, RIGHT = Paint.Align.RIGHT;
   static Typeface dotFace;
 
@@ -72,6 +72,7 @@ public class Widgets {
 
   // ------------------------------------------------------------------ plumbing
   public static void refreshAll(Context c) {
+    try { MindStore.refreshScreen(c); } catch (Exception e) {}
     AppWidgetManager m = AppWidgetManager.getInstance(c);
     for (int k = 0; k < CLASSES.length; k++) for (int id : m.getAppWidgetIds(new ComponentName(c, CLASSES[k]))) update(c, m, id, TYPES[k]);
   }
@@ -85,7 +86,7 @@ public class Widgets {
   }
   static RemoteViews build(Context c, Bundle o, String type, int id) {
     float d = c.getResources().getDisplayMetrics().density;
-    boolean sq = type.equals("steps") || type.equals("alarm") || type.equals("mood");
+    boolean sq = type.equals("steps") || type.equals("alarm") || type.equals("mood") || type.equals("mind");
     int wdp = o == null ? 0 : o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0), hdp = o == null ? 0 : o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0);
     if (wdp < 60) wdp = sq ? 150 : 320;
     if (hdp < 60) hdp = type.equals("hub") ? 320 : 150;
@@ -101,15 +102,18 @@ public class Widgets {
       case "mood": drawMood(g, wd); break;
       case "tasks": drawTasks(g, wd); break;
       case "finance": drawFinance(g, wd); break;
+      case "mind": drawMind(c, g); break;
       default: drawHub(c, g, wd);
     }
-    RemoteViews r = new RemoteViews(c.getPackageName(), type.equals("hub") ? R.layout.widget_hub : R.layout.widget_img);
+    RemoteViews r = new RemoteViews(c.getPackageName(), type.equals("hub") ? R.layout.widget_hub : type.equals("mind") ? R.layout.widget_mind : R.layout.widget_img);
     r.setImageViewBitmap(R.id.w_img, b);
     int base = id * 16;
     if (type.equals("hub")) {
       r.setOnClickPendingIntent(R.id.t1, tap(c, "habitwalk", base + 1)); r.setOnClickPendingIntent(R.id.t2, tap(c, "habitwalk", base + 2));
       r.setOnClickPendingIntent(R.id.t3, tap(c, "mood", base + 3)); r.setOnClickPendingIntent(R.id.t4, tap(c, "tasks", base + 4));
       r.setOnClickPendingIntent(R.id.t5, tap(c, "tasks", base + 5)); r.setOnClickPendingIntent(R.id.t6, tap(c, "expense", base + 6));
+    } else if (type.equals("mind")) {
+      r.setOnClickPendingIntent(R.id.m1, tap(c, "habitwalk:mind", base + 1)); r.setOnClickPendingIntent(R.id.m2, tap(c, "habitwalk:urge", base + 2));
     } else {
       String app = type.equals("mood") ? "mood" : type.equals("tasks") ? "tasks" : type.equals("finance") ? "expense" : "habitwalk";
       r.setOnClickPendingIntent(R.id.w_root, tap(c, app, base));
@@ -249,6 +253,16 @@ public class Widgets {
       g.bar(rx, g.h - g.dp(22), g.w - rx - g.dp(14), 14, gl.optInt("pct", 0) / 100f, 2.2f, RED);
       g.text(gl.optInt("pct", 0) + "%", g.w - g.dp(14), g.h - g.dp(34), 10, DIM, g.dot, RIGHT);
     }
+  }
+  static String hm(long ms) { long m = ms / 60000; return m < 60 ? m + "m" : (m / 60) + "h " + (m % 60) + "m"; }
+  static void drawMind(Context c, G g) {
+    float x = g.dp(16); int pk = MindStore.pickups(c, System.currentTimeMillis()); long ms = MindStore.cachedScreen(c);
+    label(g, "MIND", x, g.dp(26));
+    g.fit(String.valueOf(pk), x, g.dp(66), 90, 34, WHITE, g.dot, LEFT);
+    g.text("PICKUPS TODAY", x, g.dp(82), 8.5f, DIM, g.dot, LEFT);
+    g.text(ms < 0 ? "Allow usage access" : "Screen " + hm(ms), x, g.dp(102), 12, ms < 0 ? RED : WHITE, Typeface.DEFAULT, LEFT);
+    float ph = g.h * 0.20f; g.rect(g.dp(10), g.h - ph - g.dp(10), g.w - g.dp(20), ph, 14, RED);
+    g.ctext("I HAVE AN URGE", g.w / 2f, g.h - ph / 2f - g.dp(10), 11, WHITE, g.dot, CENTER);
   }
   static void drawHub(Context c, G g, JSONObject wd) {
     float cw = g.w / 2f, ch = g.h / 3f, m = g.dp(5), tw = cw - 2 * m, th = ch - 2 * m, pad = g.dp(12); float[] tx = new float[6], ty = new float[6];

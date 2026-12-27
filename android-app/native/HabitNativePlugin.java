@@ -5,6 +5,9 @@ import android.content.*;
 import android.net.Uri;
 import android.app.PendingIntent;
 import android.os.Build;
+import android.app.KeyguardManager;
+import androidx.activity.result.ActivityResult;
+import com.getcapacitor.annotation.ActivityCallback;
 import android.app.Notification;
 import android.app.NotificationChannel;
 import android.os.Environment;
@@ -100,6 +103,30 @@ public class HabitNativePlugin extends Plugin {
   }
 
   WebView printView;
+  @PluginMethod public void mindStatus(PluginCall c) {
+    Context x = getContext(); JSObject o = new JSObject();
+    o.put("usage", MindStore.hasUsage(x)); o.put("overlay", MindStore.canOverlay(x)); o.put("pickups", MindStore.pickups(x, System.currentTimeMillis())); c.resolve(o);
+  }
+  @PluginMethod public void getUsage(PluginCall c) {
+    try { c.resolve(new JSObject(MindStore.report(getContext()).toString())); } catch (Exception e) { c.reject(String.valueOf(e)); }
+  }
+  @PluginMethod public void setMindConfig(PluginCall c) {
+    StringBuilder w = new StringBuilder();
+    try { JSArray a = c.getArray("watch"); if (a != null) for (int i = 0; i < a.length(); i++) { if (i > 0) w.append(','); w.append(a.getString(i)); } } catch (Exception e) {}
+    getContext().getSharedPreferences("mind", 0).edit().putString("watch", w.toString()).putBoolean("pauseOn", c.getBoolean("pauseOn", false)).putInt("pauseSec", c.getInt("pauseSec", 10))
+      .putInt("allowMin", c.getInt("allowMin", 5)).putBoolean("strict", c.getBoolean("strict", true)).putInt("limitSocial", c.getInt("limitSocial", 45)).apply();
+    c.resolve();
+  }
+  @PluginMethod public void openUsageSettings(PluginCall c) { getContext().startActivity(new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); c.resolve(); }
+  @PluginMethod public void openOverlaySettings(PluginCall c) { getContext().startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getContext().getPackageName())).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); c.resolve(); }
+  /** asks for the phone's own PIN / pattern / fingerprint before showing private sections */
+  @PluginMethod public void unlock(PluginCall c) {
+    KeyguardManager km = (KeyguardManager) getContext().getSystemService(Context.KEYGUARD_SERVICE);
+    Intent i = (km == null || !km.isDeviceSecure()) ? null : km.createConfirmDeviceCredentialIntent("Private section", "Confirm it's you");
+    if (i == null) { JSObject o = new JSObject(); o.put("ok", true); c.resolve(o); return; }
+    startActivityForResult(c, i, "unlockDone");
+  }
+  @ActivityCallback private void unlockDone(PluginCall c, ActivityResult r) { JSObject o = new JSObject(); o.put("ok", r != null && r.getResultCode() == android.app.Activity.RESULT_OK); c.resolve(o); }
   @PluginMethod public void setSleepGuard(PluginCall c) {
     SharedPreferences p = getContext().getSharedPreferences("sg", 0);
     boolean same = p.getBoolean("on", true) == c.getBoolean("on", true) && p.getInt("sh", 22) == c.getInt("sh", 22) && p.getInt("sm", 30) == c.getInt("sm", 30)

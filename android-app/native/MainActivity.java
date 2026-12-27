@@ -81,6 +81,16 @@ public class MainActivity extends BridgeActivity {
     if (Build.VERSION.SDK_INT >= 34 && !p.getBoolean("p_fsi", false) && !getSystemService(NotificationManager.class).canUseFullScreenIntent()) {
       ask("Show alarms on the lock screen", "Turn on full-screen notifications for My Apps Hub so alarms can wake your screen.", "p_fsi",
         () -> startActivity(new Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, Uri.parse("package:" + getPackageName()))));
+      return;
+    }
+    if (!p.getBoolean("p_usage", false) && !MindStore.hasUsage(this)) {
+      ask("See your screen time", "Allow usage access so the app can show your screen time and pickups, and pause the apps you choose.", "p_usage",
+        () -> startActivity(new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)));
+      return;
+    }
+    if (!p.getBoolean("p_overlay", false) && !Settings.canDrawOverlays(this)) {
+      ask("Show the pause screen", "Allow display over other apps so the pause screen can appear on top of the apps you watch.", "p_overlay",
+        () -> startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName()))));
     }
   }
   void ask(String title, String msg, String key, Runnable go) {

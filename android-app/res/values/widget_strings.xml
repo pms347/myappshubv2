@@ -7,4 +7,5 @@
   <string name="w_tasks_desc">Next task and habits done today</string>
   <string name="w_finance_desc">This month spending, balance and savings goal</string>
   <string name="w_hub_desc">Steps, alarm, mood, habits, tasks and money in one widget</string>
+  <string name="w_mind_desc">Phone pickups, screen time and a one-tap urge button</string>
 </resources>
