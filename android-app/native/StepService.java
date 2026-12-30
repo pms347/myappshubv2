@@ -8,6 +8,7 @@ import android.os.*;
 @SuppressLint("NewApi")
 public class StepService extends Service implements SensorEventListener {
   long last = 0;
+  static volatile boolean running = false;
   BroadcastReceiver scr; PauseGuard guard;
   public IBinder onBind(Intent i) { return null; }
   public static void begin(Context c) { Intent i = new Intent(c, StepService.class); if (Build.VERSION.SDK_INT >= 26) c.startForegroundService(i); else c.startService(i); }
@@ -24,6 +25,7 @@ public class StepService extends Service implements SensorEventListener {
       IntentFilter flt = new IntentFilter(Intent.ACTION_SCREEN_ON); flt.addAction(Intent.ACTION_USER_PRESENT);
       if (Build.VERSION.SDK_INT >= 33) registerReceiver(scr, flt, Context.RECEIVER_NOT_EXPORTED); else registerReceiver(scr, flt);
     }
+    running = true;
     if (guard == null) guard = new PauseGuard(this);
     guard.start();
     Widgets.refreshAll(this);
@@ -34,5 +36,5 @@ public class StepService extends Service implements SensorEventListener {
     long t = System.currentTimeMillis(); if (t - last > 30000) { last = t; Widgets.refreshAll(this); }
   }
   public void onAccuracyChanged(Sensor s, int a) {}
-  @Override public void onDestroy() { if (guard != null) guard.stop(); if (scr != null) { try { unregisterReceiver(scr); } catch (Exception e) {} scr = null; } super.onDestroy(); }
+  @Override public void onDestroy() { running = false; if (guard != null) guard.stop(); if (scr != null) { try { unregisterReceiver(scr); } catch (Exception e) {} scr = null; } super.onDestroy(); }
 }

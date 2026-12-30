@@ -104,8 +104,20 @@ public class HabitNativePlugin extends Plugin {
 
   WebView printView;
   @PluginMethod public void mindStatus(PluginCall c) {
-    Context x = getContext(); JSObject o = new JSObject();
-    o.put("usage", MindStore.hasUsage(x)); o.put("overlay", MindStore.canOverlay(x)); o.put("pickups", MindStore.pickups(x, System.currentTimeMillis())); c.resolve(o);
+    try { c.resolve(new JSObject(MindStore.status(getContext()).toString())); } catch (Exception e) { c.reject(String.valueOf(e)); }
+  }
+  /** plain facts for the Mind check card */
+  @PluginMethod public void mindDebug(PluginCall c) {
+    Context x = getContext(); SharedPreferences p = MindStore.p(x); JSObject o = new JSObject();
+    o.put("usage", MindStore.hasUsage(x)); o.put("overlay", MindStore.canOverlay(x)); o.put("service", StepService.running);
+    o.put("pauseOn", p.getBoolean("pauseOn", false)); o.put("watch", MindStore.watch(x).size()); o.put("fg", PauseGuard.dbgFg);
+    o.put("tick", PauseGuard.dbgTick == 0 ? -1 : (int) (System.currentTimeMillis() - PauseGuard.dbgTick)); o.put("shown", PauseGuard.dbgShown); o.put("log", Reminder.logText(x)); c.resolve(o);
+  }
+  /** show the pause screen right now so you can see it works */
+  @PluginMethod public void testPause(PluginCall c) {
+    final String pkg = c.getString("pkg", ""); final Context x = getContext();
+    getActivity().runOnUiThread(() -> { try { new PauseGuard(x).show(pkg.isEmpty() ? x.getPackageName() : pkg); } catch (Exception e) { Reminder.log(x, "test pause failed: " + e); } });
+    c.resolve();
   }
   @PluginMethod public void getUsage(PluginCall c) {
     try { c.resolve(new JSObject(MindStore.report(getContext()).toString())); } catch (Exception e) { c.reject(String.valueOf(e)); }

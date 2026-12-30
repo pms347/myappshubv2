@@ -23,6 +23,7 @@ import java.util.Map;
 public class PauseGuard {
   static final String PHRASE = "I choose to continue";
   final Context c; final Handler h = new Handler(Looper.getMainLooper());
+  static volatile String dbgFg = ""; static volatile long dbgTick = 0; static volatile int dbgShown = 0;
   String lastFg = ""; View overlay; Runnable counter; int left = 0;
   PauseGuard(Context c) { this.c = c; }
   final Runnable tick = new Runnable() { public void run() { try { step(); } catch (Exception e) { Reminder.log(c, "pause guard: " + e); } h.postDelayed(this, 1500); } };
@@ -34,6 +35,7 @@ public class PauseGuard {
     if (!p.getBoolean("pauseOn", false) || !MindStore.hasUsage(c) || !MindStore.canOverlay(c)) { hide(); return; }
     if (!((PowerManager) c.getSystemService(Context.POWER_SERVICE)).isInteractive()) { hide(); lastFg = ""; return; }
     String f = foreground(); if (f != null) lastFg = f;
+    dbgFg = lastFg; dbgTick = System.currentTimeMillis();
     boolean needPause = MindStore.watch(c).contains(lastFg) && System.currentTimeMillis() > p.getLong("au_" + lastFg, 0);
     if (needPause && overlay == null) show(lastFg); else if (!needPause && overlay != null) hide();
   }
@@ -55,13 +57,13 @@ public class PauseGuard {
     hide(); final SharedPreferences p = MindStore.p(c); final float d = c.getResources().getDisplayMetrics().density;
     final int secs = p.getInt("pauseSec", 10), allowMin = p.getInt("allowMin", 5);
     long social = 0, appMs = 0;
-    try { Map<String, Map<String, Long>> u = MindStore.usage(c, 1); Map<String, Long> m = u.get(MindStore.day(System.currentTimeMillis())); social = MindStore.sum(m, MindStore.watch(c)); Long a = m == null ? null : m.get(pkg); appMs = a == null ? 0 : a; } catch (Exception e) {}
+    try { MindStore.Day dd = MindStore.stats(c, 1).get(MindStore.day(System.currentTimeMillis())); if (dd != null) { social = MindStore.sum(dd.ms, MindStore.watch(c)); Long a = dd.ms.get(pkg); appMs = a == null ? 0 : a; } } catch (Exception e) {}
     final boolean strict = p.getBoolean("strict", true) && social >= p.getInt("limitSocial", 45) * 60000L;
     String label = pkg; try { label = c.getPackageManager().getApplicationLabel(c.getPackageManager().getApplicationInfo(pkg, 0)).toString(); } catch (Exception e) {}
     LinearLayout l = new LinearLayout(c); l.setOrientation(LinearLayout.VERTICAL); l.setGravity(Gravity.CENTER); l.setBackgroundColor(Color.parseColor("#0d0d12"));
     int pad = (int) (28 * d); l.setPadding(pad, pad, pad, pad);
     l.addView(tv(c, "Pause", 30, true, d)); l.addView(tv(c, "You opened " + label, 18, false, d));
-    l.addView(tv(c, "Watched apps today: " + (social / 60000) + " min \u00B7 " + label + ": " + (appMs / 60000) + " min \u00B7 Pickups: " + MindStore.pickups(c, System.currentTimeMillis()) + (strict ? "\nYou are past your daily limit." : ""), 14, false, d));
+    l.addView(tv(c, "Watched apps today: " + (social / 60000) + " min \u00B7 " + label + ": " + (appMs / 60000) + " min \u00B7 Pickups: " + MindStore.pickupsAll(c, System.currentTimeMillis()) + (strict ? "\nYou are past your daily limit." : ""), 14, false, d));
     final TextView count = tv(c, "", 44, true, d); l.addView(count);
     final EditText et = new EditText(c); et.setTextColor(Color.WHITE); et.setHintTextColor(Color.GRAY); et.setHint(PHRASE); et.setSingleLine(true);
     if (strict) l.addView(et);
@@ -79,7 +81,7 @@ public class PauseGuard {
     WindowManager.LayoutParams lp = new WindowManager.LayoutParams(-1, -1, Build.VERSION.SDK_INT >= 26 ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY : WindowManager.LayoutParams.TYPE_PHONE, WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN, PixelFormat.OPAQUE);
     lp.softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE;
     ((WindowManager) c.getSystemService(Context.WINDOW_SERVICE)).addView(l, lp); overlay = l; h.post(counter);
-    Reminder.log(c, "pause screen for " + pkg);
+    dbgShown++; Reminder.log(c, "pause screen for " + pkg);
   }
   void hide() {
     if (counter != null) h.removeCallbacks(counter);

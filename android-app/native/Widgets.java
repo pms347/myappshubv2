@@ -256,7 +256,7 @@ public class Widgets {
   }
   static String hm(long ms) { long m = ms / 60000; return m < 60 ? m + "m" : (m / 60) + "h " + (m % 60) + "m"; }
   static void drawMind(Context c, G g) {
-    float x = g.dp(16); int pk = MindStore.pickups(c, System.currentTimeMillis()); long ms = MindStore.cachedScreen(c);
+    float x = g.dp(16); int pk = MindStore.pickupsAll(c, System.currentTimeMillis()); long ms = MindStore.cachedScreen(c);
     label(g, "MIND", x, g.dp(26));
     g.fit(String.valueOf(pk), x, g.dp(66), 90, 34, WHITE, g.dot, LEFT);
     g.text("PICKUPS TODAY", x, g.dp(82), 8.5f, DIM, g.dot, LEFT);
